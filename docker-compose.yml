@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: entralinked-db
+    environment:
+      POSTGRES_DB: entralinked
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - entralinked-network
+
+  web-app:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: entralinked-web
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: entralinked
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      JWT_SECRET: ${JWT_SECRET:-your-secret-key-change-in-production}
+      SSL_KEYSTORE_PASSWORD: ${SSL_KEYSTORE_PASSWORD:-changeit}
+    ports:
+      - "8443:8443"
+      - "8080:8080"
+      - "29900:29900/udp"
+      - "53:53/udp"
+    volumes:
+      - /opt/entralinked-instances:/opt/entralinked-instances
+      - /tmp/entralinked:/opt/entralinked:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - entralinked-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "-k", "https://localhost:8443/api/v1/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  nginx:
+    image: nginx:alpine
+    container_name: entralinked-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on:
+      - web-app
+    networks:
+      - entralinked-network
+
+volumes:
+  postgres_data:
+
+networks:
+  entralinked-network:
+    driver: bridge

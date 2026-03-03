@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Entralinked - DS Game Sync</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; display: flex; justify-content: center; align-items: center; }
+        .container { background: white; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); width: 90%; max-width: 500px; overflow: hidden; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; }
+        .header h1 { font-size: 2em; margin-bottom: 10px; }
+        .header p { opacity: 0.9; }
+        .content { padding: 40px; }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; color: #333; }
+        .form-group input { width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 5px; font-size: 1em; transition: border-color 0.3s; }
+        .form-group input:focus { outline: none; border-color: #667eea; }
+        .btn { width: 100%; padding: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 5px; font-size: 1em; font-weight: 600; cursor: pointer; transition: transform 0.2s; }
+        .btn:hover { transform: translateY(-2px); }
+        .toggle { text-align: center; margin-top: 20px; color: #666; }
+        .toggle a { color: #667eea; text-decoration: none; font-weight: 600; cursor: pointer; }
+        .error { color: #e74c3c; background: #fadbd8; padding: 10px; border-radius: 5px; margin-bottom: 20px; display: none; }
+        .success { color: #27ae60; background: #d5f4e6; padding: 10px; border-radius: 5px; margin-bottom: 20px; display: none; }
+        .hidden { display: none; }
+        .dashboard { display: none; }
+        .dashboard.active { display: block; }
+        .user-info { background: #f8f9fa; padding: 20px; border-radius: 5px; margin-bottom: 20px; }
+        .user-info p { margin: 10px 0; }
+        .user-info strong { color: #667eea; }
+        .devices { margin-top: 20px; }
+        .device-card { background: #f8f9fa; padding: 15px; border-radius: 5px; margin-bottom: 15px; border-left: 4px solid #667eea; }
+        .logout-btn { background: #e74c3c; margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎮 Entralinked</h1>
+            <p>Nintendo DS Game Sync Server</p>
+        </div>
+        <div class="content">
+            <!-- Login/Register Form -->
+            <div id="authForm">
+                <div class="error" id="errorMsg"></div>
+                <div class="success" id="successMsg"></div>
+                
+                <div id="loginPanel">
+                    <h2 style="margin-bottom: 20px;">Sign In</h2>
+                    <div class="form-group">
+                        <label>Username</label>
+                        <input type="text" id="loginUsername" placeholder="Enter your username">
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="loginPassword" placeholder="Enter your password">
+                    </div>
+                    <button class="btn" onclick="login()">Sign In</button>
+                    <div class="toggle">
+                        Don't have an account? <a onclick="toggleForm()">Sign Up</a>
+                    </div>
+                </div>
+
+                <div id="registerPanel" class="hidden">
+                    <h2 style="margin-bottom: 20px;">Create Account</h2>
+                    <div class="form-group">
+                        <label>Username</label>
+                        <input type="text" id="regUsername" placeholder="Choose a username">
+                    </div>
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" id="regEmail" placeholder="Enter your email">
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="regPassword" placeholder="At least 8 characters">
+                    </div>
+                    <button class="btn" onclick="register()">Create Account</button>
+                    <div class="toggle">
+                        Already have an account? <a onclick="toggleForm()">Sign In</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard -->
+            <div id="dashboard" class="dashboard">
+                <h2>Dashboard</h2>
+                <div class="user-info">
+                    <p><strong>Username:</strong> <span id="dashUsername"></span></p>
+                    <p><strong>Email:</strong> <span id="dashEmail"></span></p>
+                    <p><strong>DNS Address:</strong> <span id="dashDns"></span></p>
+                    <p><strong>Port:</strong> <span id="dashPort"></span></p>
+                </div>
+
+                <div class="devices">
+                    <h3>Your Devices</h3>
+                    <p style="color: #666; margin-top: 10px;">Configure your Nintendo DS to connect to this Entralinked instance.</p>
+                    <div style="background: #e8f4f8; padding: 15px; border-radius: 5px; margin-top: 15px;">
+                        <strong>Setup Instructions:</strong>
+                        <ol style="margin-left: 20px; margin-top: 10px;">
+                            <li>Go to DS Settings → WiFi Settings</li>
+                            <li>Forget all existing networks</li>
+                            <li>Add new WiFi network (open, no security)</li>
+                            <li>Enter proxy address: <span id="proxyIp"></span></li>
+                            <li>Port: 80 (HTTP) or 443 (HTTPS)</li>
+                            <li>DNS: <span id="setupDns"></span></li>
+                        </ol>
+                    </div>
+                </div>
+
+                <button class="btn logout-btn" onclick="logout()">Sign Out</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'https://' + window.location.host + '/api/v1';
+        let authToken = localStorage.getItem('authToken');
+
+        if (authToken) {
+            showDashboard();
+        }
+
+        function toggleForm() {
+            document.getElementById('loginPanel').classList.toggle('hidden');
+            document.getElementById('registerPanel').classList.toggle('hidden');
+            clearMessages();
+        }
+
+        function clearMessages() {
+            document.getElementById('errorMsg').style.display = 'none';
+            document.getElementById('successMsg').style.display = 'none';
+        }
+
+        function showError(msg) {
+            clearMessages();
+            const el = document.getElementById('errorMsg');
+            el.textContent = msg;
+            el.style.display = 'block';
+        }
+
+        function showSuccess(msg) {
+            clearMessages();
+            const el = document.getElementById('successMsg');
+            el.textContent = msg;
+            el.style.display = 'block';
+        }
+
+        async function register() {
+            const username = document.getElementById('regUsername').value;
+            const email = document.getElementById('regEmail').value;
+            const password = document.getElementById('regPassword').value;
+
+            if (!username || !email || !password) {
+                showError('All fields are required');
+                return;
+            }
+
+            try {
+                const response = await fetch(API_URL + '/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, email, password })
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    showSuccess('Account created successfully! Logging in...');
+                    await login();
+                } else {
+                    showError(data.error || 'Registration failed');
+                }
+            } catch (e) {
+                showError('Connection error: ' + e.message);
+            }
+        }
+
+        async function login() {
+            const username = document.getElementById('loginUsername').value;
+            const password = document.getElementById('loginPassword').value;
+
+            if (!username || !password) {
+                showError('Username and password are required');
+                return;
+            }
+
+            try {
+                const response = await fetch(API_URL + '/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    authToken = data.token;
+                    localStorage.setItem('authToken', authToken);
+                    showSuccess('Login successful!');
+                    setTimeout(() => showDashboard(), 1000);
+                } else {
+                    showError(data.error || 'Login failed');
+                }
+            } catch (e) {
+                showError('Connection error: ' + e.message);
+            }
+        }
+
+        async function showDashboard() {
+            try {
+                const response = await fetch(API_URL + '/user/profile', {
+                    headers: { 'Authorization': 'Bearer ' + authToken }
+                });
+
+                if (!response.ok) {
+                    localStorage.removeItem('authToken');
+                    authToken = null;
+                    return;
+                }
+
+                const user = await response.json();
+                document.getElementById('authForm').style.display = 'none';
+                document.getElementById('dashboard').classList.add('active');
+                document.getElementById('dashUsername').textContent = user.username;
+                document.getElementById('dashEmail').textContent = user.email;
+                document.getElementById('dashDns').textContent = user.dnsAddress;
+                document.getElementById('dashPort').textContent = user.entralinkedPort;
+                document.getElementById('proxyIp').textContent = window.location.hostname;
+                document.getElementById('setupDns').textContent = user.dnsAddress;
+            } catch (e) {
+                console.error('Failed to load dashboard:', e);
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('authToken');
+            authToken = null;
+            document.getElementById('authForm').style.display = 'block';
+            document.getElementById('dashboard').classList.remove('active');
+            document.getElementById('loginPanel').classList.remove('hidden');
+            document.getElementById('registerPanel').classList.add('hidden');
+            document.getElementById('loginUsername').value = '';
+            document.getElementById('loginPassword').value = '';
+        }
+    </script>
+</body>
+</html>
